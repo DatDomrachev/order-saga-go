@@ -1,0 +1,9 @@
+FROM golang:1.22 as build
+WORKDIR /app
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -o /payment ./cmd/payment
+
+FROM gcr.io/distroless/base-debian12
+COPY --from=build /payment /payment
+EXPOSE 8080
+ENTRYPOINT ["/payment"]

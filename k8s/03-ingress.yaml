@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: order-saga-ingress
+  annotations:
+    kubernetes.io/ingress.class: nginx
+spec:
+  rules:
+    - host: arch.homework
+      http:
+        paths:
+          - path: /order
+            pathType: Prefix
+            backend: { service: { name: order, port: { number: 80 } } }
+          - path: /payment
+            pathType: Prefix
+            backend: { service: { name: payment, port: { number: 80 } } }
+          - path: /warehouse
+            pathType: Prefix
+            backend: { service: { name: warehouse, port: { number: 80 } } }
+          - path: /delivery
+            pathType: Prefix
+            backend: { service: { name: delivery, port: { number: 80 } } }

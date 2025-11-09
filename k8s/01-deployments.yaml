@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: order, labels: { app: order } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: order } }
+  template:
+    metadata: { labels: { app: order } }
+    spec:
+      containers:
+        - name: order
+          image: ghcr.io/example/order-saga-demo-order:1.0.0
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: BASE_URL, value: "http://arch.homework" }
+          readinessProbe:
+            httpGet: { path: /order/health, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: payment, labels: { app: payment } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: payment } }
+  template:
+    metadata: { labels: { app: payment } }
+    spec:
+      containers:
+        - name: payment
+          image: ghcr.io/example/order-saga-demo-payment:1.0.0
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /payment/health, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: warehouse, labels: { app: warehouse } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: warehouse } }
+  template:
+    metadata: { labels: { app: warehouse } }
+    spec:
+      containers:
+        - name: warehouse
+          image: ghcr.io/example/order-saga-demo-warehouse:1.0.0
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /warehouse/health, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: delivery, labels: { app: delivery } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: delivery } }
+  template:
+    metadata: { labels: { app: delivery } }
+    spec:
+      containers:
+        - name: delivery
+          image: ghcr.io/example/order-saga-demo-delivery:1.0.0
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /delivery/health, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 5

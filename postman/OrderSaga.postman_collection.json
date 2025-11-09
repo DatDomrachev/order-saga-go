@@ -1,0 +1,204 @@
+{
+  "info": {
+    "name": "Order Saga Demo",
+    "version": "1.0.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://arch.homework",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Order /health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/order/health"
+          }
+        },
+        {
+          "name": "Payment /health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payment/health"
+          }
+        },
+        {
+          "name": "Warehouse /health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/warehouse/health"
+          }
+        },
+        {
+          "name": "Delivery /health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/delivery/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Happy Path: create order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.state).to.eql('PENDING');",
+              "pm.collectionVariables.set('orderId', body.order_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "{{$randomUUID}}"
+          }
+        ],
+        "url": "{{baseUrl}}/order/create",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"items\": [{\"sku\":\"A1\",\"qty\":1}], \"amount\": 4990, \"slot\": \"2025-11-12T10:00:00Z\", \"customer_id\":\"u-123\" }"
+        }
+      }
+    },
+    {
+      "name": "Poll result (CONFIRMED soon)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/order/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.expect(['PENDING','CONFIRMED']).to.include(body.state);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negative: fail Warehouse (compensation expected)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', function(){ pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set('orderId', pm.response.json().order_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "{{$randomUUID}}"
+          },
+          {
+            "key": "X-Fail-Stage",
+            "value": "warehouse"
+          }
+        ],
+        "url": "{{baseUrl}}/order/create",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"items\": [{\"sku\":\"A1\",\"qty\":1}], \"amount\": 4990, \"slot\": \"2025-11-12T11:00:00Z\", \"customer_id\":\"u-123\" }"
+        }
+      }
+    },
+    {
+      "name": "Check negative result (REJECTED + reason)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/order/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', function(){ pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.state).to.eql('REJECTED');",
+              "pm.expect(body.reason).to.match(/warehouse/i);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Idempotency: same key twice → same order_id",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "IDEMP-STATIC-KEY-123"
+          }
+        ],
+        "url": "{{baseUrl}}/order/create",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"items\": [{\"sku\":\"A1\",\"qty\":1}], \"amount\": 4990, \"slot\": \"2025-11-13T10:00:00Z\", \"customer_id\":\"u-123\" }"
+        }
+      }
+    },
+    {
+      "name": "Idempotency: repeat same key again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "IDEMP-STATIC-KEY-123"
+          }
+        ],
+        "url": "{{baseUrl}}/order/create",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"items\": [{\"sku\":\"A1\",\"qty\":1}], \"amount\": 4990, \"slot\": \"2025-11-13T10:00:00Z\", \"customer_id\":\"u-123\" }"
+        }
+      }
+    }
+  ]
+}

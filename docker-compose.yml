@@ -1,0 +1,27 @@
+services:
+  payment:
+    build:
+      context: .
+      dockerfile: Dockerfile.payment
+    ports: ["8081:8080"]
+
+  warehouse:
+    build:
+      context: .
+      dockerfile: Dockerfile.warehouse
+    ports: ["8082:8080"]
+
+  delivery:
+    build:
+      context: .
+      dockerfile: Dockerfile.delivery
+    ports: ["8083:8080"]
+
+  order:
+    build:
+      context: .
+      dockerfile: Dockerfile.order
+    environment:
+      BASE_URL: http://host.docker.internal:8080
+    ports: ["8080:8080"]
+    depends_on: [payment, warehouse, delivery]
